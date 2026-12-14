@@ -1,8 +1,8 @@
 # Time Translator — Claude Code Guidelines
 
-## P0 — NEVER, EVER PUT "CORDEL" ANYWHERE IN THIS PROJECT
+## P0 — NEVER, EVER NAME JASMINE'S EMPLOYER ANYWHERE IN THIS PROJECT
 
-**This is Jasmine's personal hobby project, fully separate from her employer. This is the single highest-priority rule in this file — it overrides everything else.** The word "Cordel" (or any other reference to that employer) must never appear anywhere in this repository or on the live site — not in code, comments, database migrations, documentation, commit messages, the changelog, the license, brand materials, or anything said in conversation about this project. If a reference to "a work account," "an employer," or similar is ever needed for context (e.g. explaining why the Claude Artifact tool is off-limits here), describe it generically and never name it. If you ever encounter an existing reference to Cordel in this project, remove it immediately without waiting to be asked.
+**This is Jasmine's personal hobby project, fully separate from her employer. This is the single highest-priority rule in this file — it overrides everything else.** The employer's name, its email domain, or any other reference to that employer must never appear anywhere in this repository or on the live site. That covers code, comments, database migrations, documentation, commit messages, the changelog, the license, brand materials, and anything said in conversation about this project. The actual name is kept only in the private, never-committed `CLAUDE.local.md`, so this public file doesn't have to contain it. If a reference to "a work account," "an employer," or similar is ever needed for context (e.g. explaining why the Claude Artifact tool is off-limits here), describe it generically and never name it. If you ever encounter an existing reference to the employer in this project, remove it immediately without waiting to be asked.
 
 ## NEVER publish Claude Artifacts for this project
 

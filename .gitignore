@@ -72,3 +72,6 @@ PRD.md
 Project_Model.md
 CHANGELOG.md
 PROJECT_MODEL_BOOTSTRAP_PROMPT.md
+
+# Private Claude instructions (holds the name the P0 rule protects) - never commit
+CLAUDE.local.md
