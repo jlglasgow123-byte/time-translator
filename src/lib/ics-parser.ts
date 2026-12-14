@@ -24,6 +24,22 @@ type VEvent = ReturnType<typeof ical.sync.parseICS>[string] & {
   uid?: string
   start?: Date
   end?: Date
+  attendee?: unknown
+}
+
+// A calendar file doesn't say which attendee is the person exporting it, so the
+// safe rule is: leave the event out only when every attendee declined.
+function everyoneDeclined(comp: VEvent): boolean {
+  const raw = comp.attendee
+  if (!raw) return false
+  const list = Array.isArray(raw) ? raw : [raw]
+  if (list.length === 0) return false
+  return list.every(a => {
+    const partstat = typeof a === 'object' && a !== null
+      ? (a as { params?: { PARTSTAT?: unknown } }).params?.PARTSTAT
+      : undefined
+    return typeof partstat === 'string' && partstat.toUpperCase() === 'DECLINED'
+  })
 }
 
 function buildEvent(
@@ -152,6 +168,7 @@ export function parseIcs(options: ParseOptions): CalendarEvent[] {
     const comp = parsed[key] as VEvent
     if (!comp || comp.type !== 'VEVENT') continue
     if (comp.status === 'CANCELLED') continue
+    if (everyoneDeclined(comp)) continue
 
     const uid = typeof comp.uid === 'string' ? comp.uid : key
 
@@ -223,6 +240,7 @@ export function parseIcs(options: ParseOptions): CalendarEvent[] {
   // Add exception instances (modified occurrences)
   for (const comp of exceptionVEvents) {
     if (comp.status === 'CANCELLED') continue
+    if (everyoneDeclined(comp)) continue
     const uid = typeof comp.uid === 'string' ? comp.uid : ''
     const start = comp.start as Date
     const end = comp.end as Date

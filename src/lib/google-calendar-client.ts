@@ -23,6 +23,17 @@ interface GoogleEvent {
   summary?: string
   start?: { dateTime?: string; date?: string }
   end?: { dateTime?: string; date?: string }
+  attendees?: { self?: boolean; responseStatus?: string }[]
+}
+
+// Nobody went: the user declined it, or every invitee did (e.g. organiser and
+// all guests said No). Such events are not time worked, so they are left out
+// the same way cancelled events are.
+function isDeclined(event: GoogleEvent): boolean {
+  const attendees = event.attendees ?? []
+  if (attendees.length === 0) return false
+  if (attendees.some(a => a.self && a.responseStatus === 'declined')) return true
+  return attendees.every(a => a.responseStatus === 'declined')
 }
 
 async function refreshAccessToken(
@@ -180,6 +191,7 @@ function toCalendarEvent(
   // All-day events (date-only, no dateTime) carry no meaningful duration for time logging — skip.
   if (!event.start?.dateTime || !event.end?.dateTime) return null
   if (event.status === 'cancelled') return null
+  if (isDeclined(event)) return null
 
   const startUtc = DateTime.fromISO(event.start.dateTime, { setZone: true }).toUTC().toISO() ?? ''
   const endUtc = DateTime.fromISO(event.end.dateTime, { setZone: true }).toUTC().toISO() ?? ''
