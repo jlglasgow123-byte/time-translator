@@ -1,17 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { runAtlassianReport } from '@/lib/atlassian-reporting'
+import { checkCronAuth } from '@/lib/cron-auth'
 
-// Called weekly by Supabase pg_cron via pg_net.
+// Scheduled weekly in vercel.json (NOT pg_cron — see 202606040002_atlassian_report_cron.sql).
 // Authenticated by CRON_SECRET header — no user session available.
+// Deliberately POST-only for now: Vercel cron calls with GET, so the schedule is inert
+// until the "Atlassian says account closed" handling is made safe (improvement plan WP3).
 export async function POST(req: NextRequest) {
-  const secret = process.env.CRON_SECRET
-  if (!secret) {
+  const auth = checkCronAuth(req.headers.get('authorization'))
+  if (auth === 'misconfigured') {
     console.error('[atlassian-report] CRON_SECRET env var not set')
     return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 })
   }
-
-  const auth = req.headers.get('authorization')
-  if (auth !== `Bearer ${secret}`) {
+  if (auth !== 'ok') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

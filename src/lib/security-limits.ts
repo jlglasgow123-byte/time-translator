@@ -16,6 +16,13 @@ export const JIRA_LOOKUPS_PER_MINUTE_PER_USER = 60
 // Jira's project search is a substring match over key and name, so a query longer
 // than this is a stuck client rather than a real search. Truncated, not rejected.
 export const MAX_JIRA_PROJECT_QUERY_LENGTH = 100
+// Browser-reported product events (/api/events). Real use is a handful per page; this
+// only stops one client flooding the system event log.
+export const CLIENT_EVENTS_PER_MINUTE = 30
+// AI contact-name suggestions (/api/suggest-contact). The export screen makes one call
+// per page load (all rows at once); caps a runaway client or script against the AI bill.
+export const CONTACT_SUGGESTIONS_PER_MINUTE_PER_USER = 10
+export const MAX_CONTACT_SUGGESTION_TITLE_LENGTH = 200
 
 export function formatBytes(bytes: number) {
   if (bytes >= 1024 * 1024) return `${Math.round(bytes / 1024 / 1024)} MB`

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkCronAuth } from '@/lib/cron-auth'
 import { buildSecurityReport, sendSecurityReportEmail, type CiCheckResult } from '@/lib/security-report'
 
 // Called weekly by the GitHub Actions "weekly-security-report" workflow, which
@@ -6,14 +7,12 @@ import { buildSecurityReport, sendSecurityReportEmail, type CiCheckResult } from
 // here. This route adds live checks (response headers, env config) and emails
 // the combined report via Resend.
 export async function POST(req: NextRequest) {
-  const secret = process.env.CRON_SECRET
-  if (!secret) {
+  const auth = checkCronAuth(req.headers.get('authorization'))
+  if (auth === 'misconfigured') {
     console.error('[security-report] CRON_SECRET env var not set')
     return NextResponse.json({ error: 'Server misconfiguration' }, { status: 500 })
   }
-
-  const auth = req.headers.get('authorization')
-  if (auth !== `Bearer ${secret}`) {
+  if (auth !== 'ok') {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

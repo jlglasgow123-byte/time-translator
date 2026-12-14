@@ -72,7 +72,12 @@ export async function middleware(request: NextRequest) {
     user = null
   }
 
-  if (!user) {
+  // Stripe's webhook calls are verified by signature inside the route and can arrive in
+  // bursts from a few shared Stripe addresses; a 429 here would make Stripe retry and,
+  // after enough failures, disable the webhook. So it is exempt from the visitor limiter.
+  const isSignedWebhook = pathname === '/api/stripe/webhook'
+
+  if (!user && !isSignedWebhook) {
     const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     const ip = forwardedFor || request.headers.get('x-real-ip') || 'unknown'
     const outcome = await checkRateLimitSafe(`unauth:${ip}`, UNAUTHENTICATED_REQUESTS_PER_IP_PER_MINUTE, 60)

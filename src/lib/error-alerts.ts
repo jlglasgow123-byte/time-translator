@@ -6,7 +6,7 @@ const NOTIFY_EMAIL = process.env.ADMIN_NOTIFY_EMAIL ?? 'contact@timetranslator.c
 // looks back 24h + a small buffer to tolerate a delayed invocation without gaps.
 const LOOKBACK_MINUTES = 24 * 60 + 15
 
-interface SystemEventRow {
+export interface SystemEventRow {
   id: string
   event_type: string
   message: string
@@ -22,14 +22,26 @@ export interface ErrorAlertSummary {
   emailed: boolean
 }
 
-function renderEmailHtml(events: SystemEventRow[]): string {
+// Event fields can contain text that originated outside the app (error messages from
+// Jira/Google/Stripe, request paths, browser-reported routes). Escape everything so a
+// crafted value renders as text in the admin's inbox instead of as a link or markup.
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+export function renderEmailHtml(events: SystemEventRow[]): string {
   const rows = events
     .map(
       e => `<tr>
-        <td style="padding:4px 8px;color:#555;">${e.created_at}</td>
-        <td style="padding:4px 8px;font-weight:600;">${e.event_type}</td>
-        <td style="padding:4px 8px;">${e.message}</td>
-        <td style="padding:4px 8px;color:#555;">${e.route ?? ''}</td>
+        <td style="padding:4px 8px;color:#555;">${escapeHtml(e.created_at)}</td>
+        <td style="padding:4px 8px;font-weight:600;">${escapeHtml(e.event_type)}</td>
+        <td style="padding:4px 8px;">${escapeHtml(e.message)}</td>
+        <td style="padding:4px 8px;color:#555;">${escapeHtml(e.route)}</td>
       </tr>`
     )
     .join('')
