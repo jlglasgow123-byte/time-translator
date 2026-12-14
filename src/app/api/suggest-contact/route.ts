@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient } from '@/lib/supabase/server'
 import { captureAppError } from '@/lib/observability'
+import { getUserEntitlement } from '@/lib/billing/entitlements'
+import { checkRateLimitSafe } from '@/lib/rate-limit'
+import {
+  CONTACT_SUGGESTIONS_PER_MINUTE_PER_USER,
+  MAX_CONTACT_SUGGESTION_TITLE_LENGTH,
+  MAX_EVENTS_PER_IMPORT,
+} from '@/lib/security-limits'
 
 const MODEL = 'claude-haiku-4-5-20251001'
 
@@ -22,7 +29,49 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'eventTitles must be a non-empty array' }, { status: 400 })
   }
 
-  const titles = eventTitles.filter((t): t is string => typeof t === 'string').slice(0, 200)
+  const titles = eventTitles
+    .filter((t): t is string => typeof t === 'string')
+    .slice(0, MAX_EVENTS_PER_IMPORT)
+    .map(t => t.slice(0, MAX_CONTACT_SUGGESTION_TITLE_LENGTH))
+  const noSuggestions = () => NextResponse.json({ suggestions: titles.map(() => '') })
+
+  // Same plan gate as matching: users whose trial has ended or whose subscription has
+  // lapsed don't get AI. Suggestions are best-effort, so answer with blanks rather than
+  // an error — the export screen works the same either way.
+  try {
+    const entitlement = await getUserEntitlement(supabase, user.id)
+    if (!entitlement.canUseAi) return noSuggestions()
+  } catch (err) {
+    captureAppError(err, {
+      eventType: 'suggest_contact_entitlement_failed',
+      userId: user.id,
+      route: '/api/suggest-contact',
+      action: 'check_entitlement',
+      status: 'failed',
+      errorCode: 'entitlement_lookup_failed',
+    })
+    return noSuggestions()
+  }
+
+  const limit = await checkRateLimitSafe(
+    `suggest-contact:${user.id}`,
+    CONTACT_SUGGESTIONS_PER_MINUTE_PER_USER,
+    60,
+  )
+  if (limit.status === 'limited') {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+  }
+  if (limit.status === 'unavailable') {
+    captureAppError(limit.error, {
+      eventType: 'rate_limit_unavailable',
+      userId: user.id,
+      route: '/api/suggest-contact',
+      action: 'check_rate_limit',
+      status: 'failed',
+      errorCode: 'rate_limit_unavailable',
+    })
+    return NextResponse.json({ error: 'Service is temporarily unavailable' }, { status: 503 })
+  }
 
   const prompt = `You are helping generate invoice contact names from calendar event titles.
 
